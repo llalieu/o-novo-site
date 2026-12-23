@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Weer in Amsterdam</title>
+<style>
+  :root { --bg:#f7f7f5; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e4e4df; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: var(--bg); color: var(--ink); padding: 24px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { width: 100%; max-width: 420px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+  h1 { margin: 0 0 4px; font-size: 1rem; font-weight: 600; color: var(--muted); }
+  .temp { font-size: 3.5rem; font-weight: 600; line-height: 1.1; margin: 8px 0 0; }
+  .desc { font-size: 1.1rem; margin: 4px 0 0; }
+  .meta { color: var(--muted); font-size: 0.9rem; margin: 8px 0 0; }
+  .days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 20px; }
+  .day { border: 1px solid var(--line); border-radius: 12px; padding: 12px 8px; text-align: center; }
+  .day b { display: block; font-size: 0.85rem; margin-bottom: 6px; text-transform: capitalize; }
+  .day span { display: block; font-size: 0.85rem; color: var(--muted); }
+  .day .hi { color: var(--ink); font-size: 1.05rem; font-weight: 600; }
+  .foot { margin-top: 12px; font-size: 0.75rem; color: var(--muted); text-align: center; }
+  .foot a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card" id="kaart" aria-live="polite">
+    <h1>Weer in Amsterdam</h1>
+    <p class="desc">Laden...</p>
+  </div>
+  <p class="foot">Gegevens van <a href="https://open-meteo.com/">Open-Meteo</a></p>
+</main>
+<script>
+(function () {
+  var CODES = {
+    0: "Onbewolkt", 1: "Overwegend helder", 2: "Half bewolkt", 3: "Bewolkt",
+    45: "Mist", 48: "Rijpmist",
+    51: "Lichte motregen", 53: "Motregen", 55: "Zware motregen",
+    56: "Lichte ijzel", 57: "Ijzel",
+    61: "Lichte regen", 63: "Regen", 65: "Zware regen",
+    66: "Lichte ijsregen", 67: "Ijsregen",
+    71: "Lichte sneeuw", 73: "Sneeuw", 75: "Zware sneeuw", 77: "Sneeuwkorrels",
+    80: "Lichte buien", 81: "Buien", 82: "Zware buien",
+    85: "Lichte sneeuwbuien", 86: "Sneeuwbuien",
+    95: "Onweer", 96: "Onweer met hagel", 99: "Zwaar onweer met hagel"
+  };
+  var URL = "https://api.open-meteo.com/v1/forecast" +
+    "?latitude=52.37&longitude=4.89" +
+    "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m" +
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+    "&timezone=Europe%2FAmsterdam&forecast_days=3";
+
+  function tekst(code) { return CODES[code] || "Onbekend"; }
+  function graden(x) { return Math.round(x) + "\u00B0"; }
+  function el(tag, cls, txt) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (txt !== undefined) e.textContent = txt;
+    return e;
+  }
+
+  var kaart = document.getElementById("kaart");
+
+  fetch(URL)
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (d) {
+      var c = d.current, dag = d.daily;
+      kaart.textContent = "";
+      kaart.appendChild(el("h1", "", "Weer in Amsterdam"));
+      kaart.appendChild(el("p", "temp", graden(c.temperature_2m)));
+      kaart.appendChild(el("p", "desc", tekst(c.weather_code)));
+      kaart.appendChild(el("p", "meta",
+        "Voelt als " + graden(c.apparent_temperature) + " \u00B7 wind " +
+        Math.round(c.wind_speed_10m) + " km/u"));
+
+      var rij = el("div", "days");
+      for (var i = 0; i < dag.time.length; i++) {
+        var datum = new Date(dag.time[i] + "T12:00:00");
+        var naam = i === 0 ? "vandaag" :
+          datum.toLocaleDateString("nl-NL", { weekday: "short" });
+        var blok = el("div", "day");
+        blok.appendChild(el("b", "", naam));
+        blok.appendChild(el("span", "hi", graden(dag.temperature_2m_max[i])));
+        blok.appendChild(el("span", "", graden(dag.temperature_2m_min[i])));
+        blok.appendChild(el("span", "", tekst(dag.weather_code[i])));
+        blok.appendChild(el("span", "", dag.precipitation_probability_max[i] + "% regen"));
+        rij.appendChild(blok);
+      }
+      kaart.appendChild(rij);
+    })
+    .catch(function () {
+      kaart.textContent = "";
+      kaart.appendChild(el("h1", "", "Weer in Amsterdam"));
+      kaart.appendChild(el("p", "desc", "Het weer kon niet worden geladen. Probeer het later opnieuw."));
+    });
+})();
+</script>
+</body>
+</html>
